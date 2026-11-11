@@ -200,6 +200,124 @@
   line-height: 1.5;
 }
 
+.wdg-cloud-backups {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #263449;
+}
+
+.wdg-cloud-backups-heading,
+.wdg-cloud-backup-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.wdg-cloud-backups-heading > strong {
+  color: #dbe6f4;
+  font-size: 13px;
+}
+
+.wdg-cloud-backup-create,
+.wdg-cloud-backup-restore,
+.wdg-cloud-backup-delete {
+  display: inline-flex;
+  min-height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 0 11px;
+  border: 1px solid #35465f;
+  border-radius: 6px;
+  background: #121c29;
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+.wdg-cloud-backup-create {
+  border-color: #8b3dcb;
+  background: #8434c5;
+  color: #fff;
+}
+
+.wdg-cloud-backup-create:hover {
+  border-color: #b16be8;
+  background: #963fe0;
+}
+
+.wdg-cloud-backup-restore:hover {
+  border-color: #8b3dcb;
+  background: #1a2637;
+  color: #fff;
+}
+
+.wdg-cloud-backup-actions {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 6px;
+}
+
+.wdg-cloud-backup-delete {
+  width: 34px;
+  padding: 0;
+  border-color: #60333c;
+  background: #24171d;
+  color: #f2a0aa;
+}
+
+.wdg-cloud-backup-delete:hover {
+  border-color: #bd5262;
+  background: #3a1d25;
+  color: #ffdce0;
+}
+
+.wdg-cloud-backup-row {
+  min-width: 0;
+  padding: 9px 10px;
+  border: 1px solid #263449;
+  border-radius: 6px;
+  background: #0f1723;
+}
+
+.wdg-cloud-backup-row > span {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.wdg-cloud-backup-row strong,
+.wdg-cloud-backup-row small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wdg-cloud-backup-row strong {
+  color: #dbe6f4;
+  font-size: 12px;
+}
+
+.wdg-cloud-backup-row small,
+.wdg-cloud-backups > p {
+  color: #8292a8;
+  font-size: 11px;
+}
+
+.wdg-cloud-backups button:disabled {
+  cursor: wait;
+  opacity: .6;
+}
+
 .wdg-cloud-later {
   min-height: 39px;
   border: 1px solid #314158;
@@ -234,5 +352,18 @@
   .wdg-cloud-account-card span {
     white-space: normal;
     overflow-wrap: anywhere;
+  }
+
+  .wdg-cloud-backups-heading,
+  .wdg-cloud-backup-row {
+    gap: 8px;
+  }
+
+  .wdg-cloud-backup-create,
+  .wdg-cloud-backup-restore,
+  .wdg-cloud-backup-delete {
+    min-height: 36px;
+    padding-inline: 9px;
+    font-size: 11px;
   }
 }

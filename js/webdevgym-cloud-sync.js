@@ -1,11 +1,11 @@
 (function (global) {
   'use strict';
 
-  if (global.webdevgymDesktop?.isDesktop) return;
-
   const config = global.WebDevGymSupabaseConfig;
   const sdk = global.supabase;
   if (!config?.url || !config?.publishableKey || !sdk?.createClient) return;
+  const desktopApi = global.webdevgymDesktop?.desktop || null;
+  const isDesktop = Boolean(global.webdevgymDesktop?.isDesktop && desktopApi);
 
   const CLIENT_KEY = 'wdg_cloud_sync_client_v1';
   const META_PREFIX = 'wdg_cloud_sync_meta_v1:';
@@ -45,6 +45,14 @@
     never: 'Not yet',
     now: 'just now',
     syncNow: 'Sync now',
+    backups: 'Cloud backups',
+    createBackup: 'Create backup',
+    restoreBackup: 'Restore',
+    deleteBackup: 'Delete backup',
+    noBackups: 'No cloud backups yet',
+    backupConfirm: 'Restore this cloud backup? Current synced data will be replaced.',
+    backupDeleteConfirm: 'Delete this cloud backup? This cannot be undone.',
+    backupError: 'Could not load or save cloud backups.',
     signOut: 'Sign out',
     confirmEmail: 'Check your email and confirm the account, then sign in.',
     authError: 'Could not complete authentication.',
@@ -82,6 +90,14 @@
     never: 'Ещё не было',
     now: 'только что',
     syncNow: 'Синхронизировать',
+    backups: 'Облачные копии',
+    createBackup: 'Создать копию',
+    restoreBackup: 'Восстановить',
+    deleteBackup: 'Удалить копию',
+    noBackups: 'Облачных копий пока нет',
+    backupConfirm: 'Восстановить эту облачную копию? Текущие синхронизируемые данные будут заменены.',
+    backupDeleteConfirm: 'Удалить эту облачную копию? Это действие нельзя отменить.',
+    backupError: 'Не удалось загрузить или сохранить облачные копии.',
     signOut: 'Выйти',
     confirmEmail: 'Подтверди аккаунт по ссылке из письма, затем войди.',
     authError: 'Не удалось выполнить вход.',
@@ -96,7 +112,8 @@
       storageKey: 'wdg_supabase_auth_v1',
       persistSession: true,
       autoRefreshToken: true,
-      detectSessionInUrl: true
+      detectSessionInUrl: !isDesktop,
+      flowType: 'pkce'
     }
   });
 
@@ -111,7 +128,10 @@
     notice: '',
     applyingRemote: false,
     pendingSync: false,
-    channel: null
+    channel: null,
+    backups: [],
+    backupsLoading: false,
+    backupError: ''
   };
 
   let localSyncTimer = 0;
@@ -308,6 +328,102 @@
     }
   }
 
+  async function loadBackups() {
+    if (!state.session) return;
+    state.backupsLoading = true;
+    try {
+      const { data, error } = await client
+        .from('user_state_backups')
+        .select('id,label,created_at')
+        .order('created_at', { ascending: false })
+        .limit(20);
+      if (error) throw error;
+      state.backups = data || [];
+      state.backupError = '';
+    } catch (error) {
+      console.error('[WebDevGym Cloud Backups]', error);
+      state.backupError = copy.backupError;
+    } finally {
+      state.backupsLoading = false;
+      render();
+    }
+  }
+
+  async function createBackup(label = 'manual') {
+    if (!state.session || state.backupsLoading) return;
+    state.backupsLoading = true;
+    state.backupError = '';
+    render();
+    try {
+      await sync();
+      const { error } = await client.rpc('create_user_state_backup', { p_label: label });
+      if (error) throw error;
+      await loadBackups();
+    } catch (error) {
+      console.error('[WebDevGym Cloud Backups]', error);
+      state.backupError = copy.backupError;
+    } finally {
+      state.backupsLoading = false;
+      render();
+    }
+  }
+
+  async function restoreBackup(id) {
+    if (!state.session || !id || !global.confirm(copy.backupConfirm)) return;
+    state.backupsLoading = true;
+    state.backupError = '';
+    render();
+    try {
+      const { data, error } = await client
+        .from('user_state_backups')
+        .select('snapshot')
+        .eq('id', id)
+        .single();
+      if (error) throw error;
+      const entries = (Array.isArray(data?.snapshot) ? data.snapshot : []).map(entry => ({
+        key: entry.key,
+        value: entry.value,
+        deleted: Boolean(entry.deleted),
+        updatedAt: Date.now()
+      }));
+      const { data: synced, error: syncError } = await client.rpc('sync_user_state', {
+        p_entries: entries,
+        p_client_id: clientId
+      });
+      if (syncError) throw syncError;
+      applyRemoteEntries(synced);
+      await sync();
+      await loadBackups();
+    } catch (error) {
+      console.error('[WebDevGym Cloud Backups]', error);
+      state.backupError = copy.backupError;
+    } finally {
+      state.backupsLoading = false;
+      render();
+    }
+  }
+
+  async function deleteBackup(id) {
+    if (!state.session || !id || state.backupsLoading || !global.confirm(copy.backupDeleteConfirm)) return;
+    state.backupsLoading = true;
+    state.backupError = '';
+    render();
+    try {
+      const { error } = await client
+        .from('user_state_backups')
+        .delete()
+        .eq('id', id);
+      if (error) throw error;
+      await loadBackups();
+    } catch (error) {
+      console.error('[WebDevGym Cloud Backups]', error);
+      state.backupError = copy.backupError;
+    } finally {
+      state.backupsLoading = false;
+      render();
+    }
+  }
+
   function scheduleSync() {
     if (!state.session || state.applyingRemote) return;
     global.clearTimeout(localSyncTimer);
@@ -354,6 +470,8 @@
       refresh: '<path d="M20 6v5h-5M4 18v-5h5"/><path d="M18.5 9A7 7 0 0 0 6 6.5L4 9M5.5 15A7 7 0 0 0 18 17.5l2-2.5"/>',
       device: '<rect width="14" height="10" x="3" y="3" rx="2"/><path d="M7 21h10M12 13v8M17 17h4v-7h-4"/>',
       restore: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>',
+      trash: '<path d="M3 6h18M8 6V4h8v2m3 0-1 14H6L5 6m4 4v6m6-6v6"/>',
+      plus: '<path d="M12 5v14M5 12h14"/>',
       languages: '<path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/>',
       github: '<path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3.3-.4 6.8-1.6 6.8-7A5.4 5.4 0 0 0 19.4 4 5 5 0 0 0 19.3.5S18.2.1 15 1.8a13.4 13.4 0 0 0-7 0C4.8.1 3.7.5 3.7.5A5 5 0 0 0 3.6 4a5.4 5.4 0 0 0-1.4 3.5c0 5.4 3.5 6.6 6.8 7A4.8 4.8 0 0 0 8 18v4"/><path d="M8 19c-3 .9-3-1.5-4-2"/>',
       google: '<path d="M21.4 12.2c0-.7-.1-1.4-.2-2.2H12v4h5.3a4.5 4.5 0 0 1-2 2.9v2.6h3.3c1.9-1.8 2.8-4.4 2.8-7.3Z"/><path d="M12 22c2.7 0 5-.9 6.6-2.5l-3.3-2.6c-.9.6-2 1-3.3 1-2.6 0-4.8-1.8-5.6-4.2H3v2.7A10 10 0 0 0 12 22Z"/><path d="M6.4 13.7A6 6 0 0 1 6.1 12c0-.6.1-1.2.3-1.7V7.6H3A10 10 0 0 0 2 12c0 1.6.4 3.1 1 4.4l3.4-2.7Z"/><path d="M12 6.1c1.5 0 2.8.5 3.9 1.5l2.9-2.9A9.8 9.8 0 0 0 12 2a10 10 0 0 0-9 5.6l3.4 2.7C7.2 7.9 9.4 6.1 12 6.1Z"/>'
@@ -455,8 +573,22 @@
         <button type="button" class="secondary" data-cloud-sync ${state.syncing ? 'disabled' : ''}>${icon('refresh', 16)}${copy.syncNow}</button>
         <button type="button" class="danger" data-cloud-sign-out>${copy.signOut}</button>
       </div>
+      <section class="wdg-cloud-backups" aria-label="${copy.backups}">
+        <div class="wdg-cloud-backups-heading"><strong>${copy.backups}</strong><button type="button" class="wdg-cloud-backup-create" data-cloud-backup-create ${state.backupsLoading ? 'disabled' : ''}>${icon('plus', 15)}<span>${copy.createBackup}</span></button></div>
+        ${state.backupError ? `<p class="wdg-device-sync-error">${escapeHtml(state.backupError)}</p>` : ''}
+        ${state.backupsLoading && !state.backups.length ? `<p>${copy.syncing}</p>` : ''}
+        ${!state.backupsLoading && !state.backups.length ? `<p>${copy.noBackups}</p>` : ''}
+        ${state.backups.map(backup => `<div class="wdg-cloud-backup-row"><span><strong>${escapeHtml(backup.label || copy.createBackup)}</strong><small>${escapeHtml(new Date(backup.created_at).toLocaleString())}</small></span><div class="wdg-cloud-backup-actions"><button type="button" class="wdg-cloud-backup-restore" data-cloud-backup-restore="${escapeHtml(backup.id)}" ${state.backupsLoading ? 'disabled' : ''}>${icon('restore', 15)}<span>${copy.restoreBackup}</span></button><button type="button" class="wdg-cloud-backup-delete" data-cloud-backup-delete="${escapeHtml(backup.id)}" aria-label="${copy.deleteBackup}" title="${copy.deleteBackup}" ${state.backupsLoading ? 'disabled' : ''}>${icon('trash', 15)}</button></div></div>`).join('')}
+      </section>
       <p class="wdg-device-sync-protected">${icon('shield', 16)}${copy.protected}</p>`;
     content.querySelector('[data-cloud-sync]')?.addEventListener('click', () => void sync());
+    content.querySelector('[data-cloud-backup-create]')?.addEventListener('click', () => void createBackup());
+    content.querySelectorAll('[data-cloud-backup-restore]').forEach(button => {
+      button.addEventListener('click', () => void restoreBackup(button.dataset.cloudBackupRestore));
+    });
+    content.querySelectorAll('[data-cloud-backup-delete]').forEach(button => {
+      button.addEventListener('click', () => void deleteBackup(button.dataset.cloudBackupDelete));
+    });
     content.querySelector('[data-cloud-sign-out]')?.addEventListener('click', () => void client.auth.signOut());
   }
 
@@ -472,7 +604,7 @@
     let result;
     try {
       result = mode === 'signUp'
-        ? await client.auth.signUp({ email, password, options: { emailRedirectTo: location.origin } })
+        ? await client.auth.signUp({ email, password, options: { emailRedirectTo: isDesktop ? 'webdevgym://app/auth/callback' : location.origin } })
         : await client.auth.signInWithPassword({ email, password });
     } catch {
       state.error = copy.unavailable;
@@ -490,14 +622,41 @@
     state.error = '';
     state.notice = '';
     try {
-      const { error } = await client.auth.signInWithOAuth({
+      const { data, error } = await client.auth.signInWithOAuth({
         provider,
-        options: { redirectTo: location.origin }
+        options: {
+          redirectTo: isDesktop ? 'webdevgym://app/auth/callback' : location.origin,
+          skipBrowserRedirect: isDesktop
+        }
       });
       if (error) throw error;
+      if (isDesktop && data?.url) await desktopApi.openExternal(data.url);
       localStorage.setItem(ONBOARDING_KEY, 'account');
     } catch (error) {
       state.error = error?.message || copy.authError;
+      render();
+    }
+  }
+
+  async function handleDesktopAuthCallback(callbackUrl) {
+    if (!isDesktop || !callbackUrl) return;
+    try {
+      const callback = new URL(callbackUrl);
+      const code = callback.searchParams.get('code');
+      if (code) {
+        const { error } = await client.auth.exchangeCodeForSession(code);
+        if (error) throw error;
+      } else {
+        const params = new URLSearchParams(callback.hash.slice(1));
+        const accessToken = params.get('access_token');
+        const refreshToken = params.get('refresh_token');
+        if (!accessToken || !refreshToken) throw new Error('OAuth callback did not include a session');
+        const { error } = await client.auth.setSession({ access_token: accessToken, refresh_token: refreshToken });
+        if (error) throw error;
+      }
+    } catch (error) {
+      console.error('[WebDevGym Auth Callback]', error);
+      state.error = copy.authError;
       render();
     }
   }
@@ -538,7 +697,10 @@
     document.getElementById('wdgCloudSyncModal')?.classList.add('open');
     document.body.classList.add('wdg-device-sync-open');
     render();
-    if (state.session) void sync();
+    if (state.session) {
+      void sync();
+      void loadBackups();
+    }
   }
 
   function openOnboarding() {
@@ -588,7 +750,12 @@
     await subscribeToChanges();
     attach();
     render();
-    if (session) void sync();
+    if (session) {
+      void sync();
+      void loadBackups();
+    } else {
+      state.backups = [];
+    }
   }
 
   async function start() {
@@ -606,6 +773,7 @@
     client.auth.onAuthStateChange((_event, session) => {
       global.setTimeout(() => void handleSession(session), 0);
     });
+    desktopApi?.onAuthCallback?.(callbackUrl => void handleDesktopAuthCallback(callbackUrl));
 
     global.setInterval(() => {
       if (!document.hidden && state.session) void sync();

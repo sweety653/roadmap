@@ -12,7 +12,7 @@
   const MAX_VALUE_LENGTH = 1024 * 1024;
   const desktopApi = window.webdevgymDesktop?.desktop || null;
   const isDesktop = Boolean(window.webdevgymDesktop?.isDesktop && desktopApi?.syncExchange);
-  const cloudSync = !isDesktop ? window.WebDevGymCloudSync || null : null;
+  const cloudSync = window.WebDevGymCloudSync || null;
   const isEnglish = document.documentElement.lang === 'en' || /index-en\.html$/i.test(location.pathname);
 
   const copy = isEnglish ? {
@@ -747,11 +747,6 @@
 
   async function start() {
     ensureUi();
-    if (cloudSync) {
-      await cloudSync.start();
-      cloudSync.attach();
-      return;
-    }
     observeLocalStorageWrites();
     if (isDesktop) {
       await probeDesktop();
@@ -763,6 +758,10 @@
       await probeDesktop();
       await exchange();
       connectWebSocket();
+    }
+    if (cloudSync) {
+      await cloudSync.start();
+      cloudSync.attach();
     }
     window.setInterval(() => {
       if (document.hidden) return;
@@ -777,7 +776,10 @@
 
   window.WebDevGymDeviceSync = Object.freeze({
     open: openModal,
-    sync: cloudSync ? cloudSync.sync : exchange,
+    sync: async () => {
+      await exchange();
+      await cloudSync?.sync();
+    },
     isSyncableKey
   });
 
