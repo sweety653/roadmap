@@ -17,16 +17,21 @@ function warn(message) {
 }
 
 function loadCurriculum(locale) {
-  const filename = path.join(ROOT, 'data', `curriculum-${locale}.js`);
-  const source = fs.readFileSync(filename, 'utf8');
+  const filenames = [
+    `curriculum-${locale}.js`,
+    'curriculum-languages-2026.js',
+    'curriculum-depth-2026.js',
+    'curriculum-audit-2026.js',
+    'curriculum-corrections-2026.js',
+    'curriculum-order-2026.js'
+  ].map(filename => path.join(ROOT, 'data', filename));
   const sandbox = { window: {} };
-  vm.runInNewContext(source, sandbox, { filename });
-  const languagesFilename = path.join(ROOT, 'data', 'curriculum-languages-2026.js');
-  vm.runInNewContext(
-    fs.readFileSync(languagesFilename, 'utf8'),
-    sandbox,
-    { filename: languagesFilename }
-  );
+  const sources = filenames.map(filename => {
+    const source = fs.readFileSync(filename, 'utf8');
+    vm.runInNewContext(source, sandbox, { filename });
+    return source;
+  });
+  const source = sources[0];
   return { data: sandbox.window.WebDevGymCurriculumData, source };
 }
 
@@ -127,12 +132,15 @@ function validateCurriculum(locale) {
   return { data, lessonCount, sectionIds };
 }
 
-function validateIndex(locale, curriculum) {
+function validateIndex(filename, locale, curriculum) {
   if (!curriculum) return;
-  const filename = locale === 'ru' ? 'index.html' : 'index-en.html';
   const source = fs.readFileSync(path.join(ROOT, filename), 'utf8');
   const expectedData = `data/curriculum-${locale}.js`;
   const languageData = 'data/curriculum-languages-2026.js';
+  const depthData = 'data/curriculum-depth-2026.js';
+  const auditData = 'data/curriculum-audit-2026.js';
+  const correctionsData = 'data/curriculum-corrections-2026.js';
+  const orderData = 'data/curriculum-order-2026.js';
   const renderer = 'js/webdevgym-curriculum-renderer.js';
   const core = `js/webdevgym-core-${locale}.js`;
 
@@ -147,19 +155,42 @@ function validateIndex(locale, curriculum) {
     fail(`${filename}: legacy curriculum patch scripts are still referenced`);
   }
 
-  const dataIndex = source.indexOf(expectedData);
-  const languageDataIndex = source.indexOf(languageData);
-  const rendererIndex = source.indexOf(renderer);
-  const coreIndex = source.indexOf(core);
-  if (!(dataIndex >= 0 && dataIndex < languageDataIndex && languageDataIndex < rendererIndex && rendererIndex < coreIndex)) {
-    fail(`${filename}: scripts must load base data, language data, renderer, then core`);
+  const pipeline = [
+    expectedData,
+    languageData,
+    depthData,
+    auditData,
+    correctionsData,
+    orderData,
+    renderer,
+    core
+  ];
+  const positions = pipeline.map(asset => source.indexOf(asset));
+  const ordered = positions.every((position, index) => (
+    position >= 0 && (index === 0 || position > positions[index - 1])
+  ));
+  if (!ordered) {
+    fail(`${filename}: curriculum scripts are missing or out of order: ${pipeline.join(' -> ')}`);
   }
 }
 
 const ru = validateCurriculum('ru');
 const en = validateCurriculum('en');
-validateIndex('ru', ru);
-validateIndex('en', en);
+const indexes = fs.readdirSync(ROOT)
+  .filter(filename => /^index(?:-[a-z]{2})?\.html$/i.test(filename))
+  .sort();
+
+if (indexes.length === 0) fail('No index HTML files were found.');
+indexes.forEach(filename => {
+  const source = fs.readFileSync(path.join(ROOT, filename), 'utf8');
+  const hasRu = source.includes('data/curriculum-ru.js');
+  const hasEn = source.includes('data/curriculum-en.js');
+  if (hasRu === hasEn) {
+    fail(`${filename}: expected exactly one locale curriculum entry`);
+    return;
+  }
+  validateIndex(filename, hasEn ? 'en' : 'ru', hasEn ? en : ru);
+});
 
 if (ru && en && ru.lessonCount !== en.lessonCount) {
   fail(`locale lesson counts differ: ru=${ru.lessonCount}, en=${en.lessonCount}`);
@@ -175,5 +206,5 @@ if (errors.length) {
 
 console.log(
   `Curriculum OK: ${ru.lessonCount} RU lessons, ${en.lessonCount} EN lessons, ` +
-  `${ru.data.sections.length} sections per locale.`
+  `${ru.data.sections.length} sections per locale, ${indexes.length} page shell(s).`
 );

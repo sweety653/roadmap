@@ -2,10 +2,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const root = path.resolve(__dirname, '..');
-const indexes = ['index.html', 'index-en.html'].map(file => ({
-  file,
-  source: fs.readFileSync(path.join(root, file), 'utf8')
-}));
+const indexes = fs.readdirSync(root)
+  .filter(file => /^index(?:-[a-z]{2})?\.html$/i.test(file))
+  .sort()
+  .map(file => ({
+    file,
+    source: fs.readFileSync(path.join(root, file), 'utf8')
+  }));
+
+if (!indexes.length) throw new Error('No index HTML files were found');
 
 const modules = [
   ['css/webdevgym-nexus-v3.css', 'js/webdevgym-nexus-v3.js'],

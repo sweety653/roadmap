@@ -1,7 +1,6 @@
-const CACHE_NAME = 'webdevgym-shell-2026-11-11-v153';
+const CACHE_NAME = 'webdevgym-shell-2026-12-04-v155';
 const APP_SHELL = [
   './index.html',
-  './index-en.html',
   './favicon.svg',
   './manifest.webmanifest',
   './css/modern-language-fixes.css',
@@ -57,7 +56,7 @@ const APP_SHELL = [
   './data/curriculum-languages-2026.js?v=20260913-2',
   './data/curriculum-depth-2026.js',
   './data/curriculum-audit-2026.js',
-  './data/curriculum-corrections-2026.js',
+  './data/curriculum-corrections-2026.js?v=20261204-1',
   './data/curriculum-order-2026.js',
   './js/webdevgym-curriculum-renderer.js',
   './js/modern-language-bootstrap-v2.js',
@@ -99,7 +98,7 @@ const APP_SHELL = [
   './js/webdevgym-naming.js?v=20260906-1',
   './js/webdevgym-calendar-v5.js',
   './js/webdevgym-nexus-v3.js?v=20260911-2',
-  './js/webdevgym-learning-workspace.js?v=20260913-3',
+  './js/webdevgym-learning-workspace.js?v=20261204-1',
   './js/vendor/emmet-browser.min.js?v=2.4.11',
   './js/webdevgym-code-editor.js?v=20261105-1',
   './js/webdevgym-playground-atlas.js?v=20260930-2',

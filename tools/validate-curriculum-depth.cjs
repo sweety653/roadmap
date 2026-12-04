@@ -124,8 +124,8 @@ const auditedLessons = [...ruLessons, ...enLessons].filter(lesson => (
   lesson.html.includes('wdg-audited-lesson')
 ));
 
-if (auditedLessons.length !== 66) {
-  errors.push(`Expected 66 localized audit lessons, got ${auditedLessons.length}.`);
+if (auditedLessons.length !== 62) {
+  errors.push(`Expected 62 localized audit lessons, got ${auditedLessons.length}.`);
 }
 
 for (const lesson of auditedLessons) {
@@ -150,8 +150,9 @@ const correctedLessons = [...ruLessons, ...enLessons].filter(lesson => (
   lesson.html.includes('wdg-fact-checked-lesson')
 ));
 
-if (correctedLessons.length !== 12) {
-  errors.push(`Expected 12 localized fact-checked lessons, got ${correctedLessons.length}.`);
+const expectedCorrectedLessons = 48;
+if (correctedLessons.length !== expectedCorrectedLessons) {
+  errors.push(`Expected ${expectedCorrectedLessons} localized fact-checked lessons, got ${correctedLessons.length}.`);
 }
 
 for (const lesson of correctedLessons) {

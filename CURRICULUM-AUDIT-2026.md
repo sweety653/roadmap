@@ -7,8 +7,9 @@ reference material from MDN, W3C WAI, React, TypeScript, Node.js, Git,
 PostgreSQL, Docker, and Vite. It checks learning coverage and sequence, not just
 the number of cards on screen.
 
-The baseline contained 222 lessons per locale. The audited curriculum contains
-255 lessons per locale and keeps identical lesson IDs and ordering in RU and EN.
+The baseline contained 222 lessons per locale. The current audited curriculum
+contains 297 lessons per locale and keeps identical lesson IDs and ordering in
+RU and EN.
 
 ## What was added
 
@@ -36,21 +37,41 @@ The baseline contained 222 lessons per locale. The audited curriculum contains
 Every added lesson contains a worked example, detailed explanation, practice
 task, mastery checklist, and links to official documentation.
 
-Six existing lessons were also fact-checked without changing their IDs or
-stored progress: heading hierarchy, the visible `main` landmark, strict
-equality and debugging, `z-index`, event listener cleanup, and `fetch`/`await`
-error handling.
+Twenty-four existing lessons per locale were fact-checked without changing
+their IDs or stored progress. The review covers heading hierarchy, the visible
+`main` landmark, strict equality and debugging, `z-index`, event listener
+cleanup, `fetch`/`await` error handling, common HTML/CSS misconceptions, and
+the complete Git/GitHub route.
+
+The Git route now teaches the terminal workflow end to end: repository-root
+diagnostics, short status codes, working tree versus staging, staged-diff
+review, `.gitignore`, commits, branches, remotes, fetch/pull strategy, safe
+undo, conflicts, GitHub CLI authentication, private repository creation, and
+visibility changes. The previous browser forms that asked learners to paste a
+Personal Access Token were removed from the rendered curriculum.
+
+The same pass also removed Russian comments that remained inside fourteen EN
+code examples. The final EN render is now checked for Cyrillic text.
 
 ## Quality gates
 
 `tools/validate-curriculum-depth.cjs` verifies:
 
-- 255 lessons in each locale;
+- 297 lessons in each locale;
 - identical RU and EN IDs and ordering;
 - valid per-section learning order;
 - frontend and backend route order;
 - complete calendar route;
 - examples, explanations, checklists, and official links in audited lessons.
+
+`tools/validate-curriculum-quality.cjs` additionally verifies:
+
+- all reviewed Git, GitHub, HTML, and CSS lessons retain examples, practice,
+  checklists, and primary documentation links;
+- the terminal route contains the required diagnostic, review, authentication,
+  publishing, and visibility commands;
+- obsolete PAT upload controls and misleading absolute claims do not return;
+- the final English curriculum contains no Cyrillic text.
 
 `tools/audit-curriculum-coverage.cjs` reports section density and flags lessons
 that may need more explanation, examples, checks, or documentation.

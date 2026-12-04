@@ -137,25 +137,16 @@
     return Array.from({ length: 9 }, (_, offset) => start + offset);
   }
 
-  function sectionMaterials(section) {
-    const materials = {
-      python: [
-        ['Python Docs', 'https://docs.python.org/3/'],
-        ['Python Packaging Guide', 'https://packaging.python.org/']
-      ],
-      csharp: [
-        ['Microsoft Learn C#', 'https://learn.microsoft.com/en-us/dotnet/csharp/'],
-        ['ASP.NET Core', 'https://learn.microsoft.com/en-us/aspnet/core/']
-      ],
-      electron: [
-        ['Electron Docs', 'https://www.electronjs.org/docs/latest/'],
-        ['Electron Forge', 'https://www.electronforge.io/']
-      ]
-    };
-    return materials[sectionId(section)] || [
-      ['MDN Web Docs', 'https://developer.mozilla.org/'],
-      ['web.dev Learn', 'https://web.dev/learn/']
-    ];
+  function lessonMaterials(block) {
+    const seen = new Set();
+    return Array.from(block.querySelectorAll('.wdg-depth-docs a[href]')).reduce((materials, link) => {
+      const url = link.href;
+      const label = link.textContent.replace(/\s+/g, ' ').trim();
+      if (!label || !/^https?:/i.test(url) || seen.has(url)) return materials;
+      seen.add(url);
+      materials.push([label, url]);
+      return materials;
+    }, []);
   }
 
   function renderTimeline(blocks, current) {
@@ -177,7 +168,7 @@
     const note = state.notes[noteKey] || '';
     const directPlay = block.querySelector('[data-learning-direct-play]:not([disabled])');
     const hintButton = block.querySelector('[data-learning-open]');
-    const materials = sectionMaterials(section);
+    const materials = lessonMaterials(block);
     return `<aside class="wdgl-practice">
       <header class="wdgl-practice-head">
         <div><span>${copy.practice}</span><small>${index + 1} / ${learningBlocks(section).length}</small></div>
@@ -200,10 +191,10 @@
       <button type="button" class="wdgl-drawer-row" data-wdgl-hint ${hintButton ? '' : 'disabled'}>
         <span>${icon('tabler:bulb', 18)} ${copy.hint}</span>${icon('tabler:chevron-right', 16)}
       </button>
-      <section class="wdgl-materials">
+      ${materials.length ? `<section class="wdgl-materials">
         <strong>${copy.materials}</strong>
-        ${materials.map(material => `<a href="${material[1]}" target="_blank" rel="noopener">${material[0]} ${icon('tabler:external-link', 13)}</a>`).join('')}
-      </section>
+        ${materials.map(material => `<a href="${escapeHtml(material[1])}" target="_blank" rel="noopener">${escapeHtml(material[0])} ${icon('tabler:external-link', 13)}</a>`).join('')}
+      </section>` : ''}
       <section class="wdgl-notes">
         <label for="wdgl-note-${escapeHtml(noteKey)}">${icon('tabler:pencil', 17)} ${copy.notes}</label>
         <textarea id="wdgl-note-${escapeHtml(noteKey)}" data-wdgl-note placeholder="${copy.notePlaceholder}">${escapeHtml(note)}</textarea>
